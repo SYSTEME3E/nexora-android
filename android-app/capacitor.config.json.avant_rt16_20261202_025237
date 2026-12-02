@@ -1,0 +1,22 @@
+{
+  "appId": "com.nexora.africa",
+  "appName": "Nexora Africa",
+  "webDir": "www",
+  "server": {
+    "url": "https://appnexoraa.com/dashboard",
+    "cleartext": false,
+    "errorPath": "index.html",
+    "allowNavigation": [
+      "appnexoraa.com",
+      "*.appnexoraa.com",
+      "ikeepay.com",
+      "*.ikeepay.com",
+      "pay.wave.com"
+    ]
+  },
+  "android": {
+    "appendUserAgent": "NexoraApp",
+    "allowMixedContent": false,
+    "backgroundColor": "#ffffff"
+  }
+}

@@ -40,7 +40,7 @@ sed -i "/<style name=\"AppTheme.NoActionBar\" /a\\        <item name=\"android:w
 cat > "$RES/values/nx_colors.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nx_bg">$BG</color>
+    <color name="nx_bg">#111827</color>
 </resources>
 XML
 grep -q windowSplashScreenBackground "$STYLES" && grep -q nx_bg "$STYLES" || { echo "::error::styles.xml non modifié"; exit 1; }

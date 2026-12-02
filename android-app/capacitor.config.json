@@ -17,6 +17,6 @@
   "android": {
     "appendUserAgent": "NexoraApp",
     "allowMixedContent": false,
-    "backgroundColor": "#ffffff"
+    "backgroundColor": "#111827"
   }
 }

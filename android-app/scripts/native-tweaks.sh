@@ -41,3 +41,169 @@ if os.path.isfile(styles):
     else:
         print("Splash natif : theme non trouve ou deja modifie")
 PY
+
+# 4) Ecran de demarrage natif : blanc, Nexora (Nex noir / ora bleu) + version en noir gras, affiche des l'ouverture
+#    et retire quand le site est charge (30 s maximum).
+MAIN=$(find "$AND/app/src/main/java" -name MainActivity.java 2>/dev/null | head -1)
+if [ -n "$MAIN" ]; then
+  PKG=$(grep -m1 -E "^package " "$MAIN" | sed -E "s/^package ([^;]+);.*/\1/")
+  cat > "$MAIN" <<'JAVA'
+package __PKG__;
+
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.activity.EdgeToEdge;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+
+    private FrameLayout boot;
+    private long startedAt;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    private final Runnable check = new Runnable() {
+        @Override
+        public void run() {
+            if (boot == null) return;
+            long elapsed = System.currentTimeMillis() - startedAt;
+            boolean ready = false;
+            try {
+                WebView wv = getBridge().getWebView();
+                String url = wv.getUrl();
+                ready = url != null && !"about:blank".equals(url) && wv.getProgress() >= 100 && elapsed > 700;
+            } catch (Exception e) {
+                ready = false;
+            }
+            if (ready || elapsed > 30000) {
+                hideBoot();
+            } else {
+                handler.postDelayed(this, 250);
+            }
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
+        try {
+            showBoot();
+        } catch (Exception e) {
+            boot = null;
+        }
+    }
+
+    private void lightBars(boolean light) {
+        try {
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+            c.setAppearanceLightStatusBars(light);
+            c.setAppearanceLightNavigationBars(light);
+        } catch (Exception e) {
+            // sans importance
+        }
+    }
+
+    private void showBoot() {
+        String version = "";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            version = "";
+        }
+        float d = getResources().getDisplayMetrics().density;
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.WHITE);
+        root.setClickable(true);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+
+        TextView logo = new TextView(this);
+        SpannableString s = new SpannableString("Nexora");
+        s.setSpan(new ForegroundColorSpan(Color.BLACK), 0, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new ForegroundColorSpan(Color.parseColor("#305CDE")), 3, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        logo.setText(s);
+        logo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
+        logo.setTypeface(Typeface.DEFAULT_BOLD);
+        logo.setLetterSpacing(0.22f);
+        logo.setGravity(Gravity.CENTER);
+        col.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        View spacer = new View(this);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(1, (int) (110 * d));
+        sp.topMargin = (int) (32 * d);
+        col.addView(spacer, sp);
+
+        TextView sub = new TextView(this);
+        sub.setText("VOTRE ESPACE FINANCIER");
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        sub.setTextColor(Color.argb(97, 0, 0, 0));
+        sub.setLetterSpacing(0.3f);
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sl.topMargin = (int) (28 * d);
+        col.addView(sub, sl);
+
+        root.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        if (version != null && version.length() > 0) {
+            TextView ver = new TextView(this);
+            ver.setText("Nexora v." + version);
+            ver.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            ver.setTypeface(Typeface.DEFAULT_BOLD);
+            ver.setTextColor(Color.BLACK);
+            FrameLayout.LayoutParams vl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
+            vl.rightMargin = (int) (20 * d);
+            vl.bottomMargin = (int) (64 * d);
+            root.addView(ver, vl);
+        }
+
+        addContentView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        boot = root;
+        lightBars(true);
+        startedAt = System.currentTimeMillis();
+        handler.postDelayed(check, 250);
+    }
+
+    private void hideBoot() {
+        final FrameLayout b = boot;
+        boot = null;
+        if (b == null) return;
+        lightBars(false);
+        b.animate().alpha(0f).setDuration(250).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ViewGroup p = (ViewGroup) b.getParent();
+                    if (p != null) p.removeView(b);
+                } catch (Exception e) {
+                    // sans importance
+                }
+            }
+        }).start();
+    }
+}
+JAVA
+  sed -i "s/__PKG__/$PKG/" "$MAIN"
+  echo "MainActivity : ecran de demarrage natif ajoute ($PKG)"
+else
+  echo "Avertissement : MainActivity.java introuvable, ecran natif non ajoute"
+fi

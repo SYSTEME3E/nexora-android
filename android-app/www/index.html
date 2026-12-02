@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nexora Africa</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#0f172a;font:600 16px system-ui,sans-serif;text-align:center;padding:24px}.n{font:800 30px system-ui,sans-serif;margin-bottom:18px}.n b{color:#305CDE}button{margin-top:16px;min-height:48px;padding:0 24px;border:0;border-radius:14px;background:#305CDE;color:#fff;font:700 16px system-ui,sans-serif}</style></head>
+<body><div><div class="n">Nexora <b>Africa</b></div><p>Impossible de charger l’application.<br>Vérifie ta connexion internet.</p><button id="r">Réessayer</button></div>
+<script>
+// On retourne toujours sur l'adresse du site (autorisée dans l'app), jamais sur « localhost » : sinon Android ouvre Chrome.
+var SITE="https://appnexoraa.com/dashboard";
+function go(){location.replace(SITE)}
+document.getElementById("r").onclick=go;
+addEventListener("online",go);
+</script></body></html>

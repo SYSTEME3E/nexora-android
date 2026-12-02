@@ -97,6 +97,11 @@ jobs:
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
 
+      - name: Ajustements natifs (version, installation APK, splash)
+        env:
+          NEXORA_VERSION_CODE: ${{ github.run_number }}
+          NEXORA_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: bash android-app/scripts/native-tweaks.sh
       - name: Compiler (release)
         working-directory: android-app/android
         run: |
@@ -141,3 +146,14 @@ jobs:
             --title "Nexora Africa 1.0.${{ github.run_number }}" \
             --notes "Application Android Nexora Africa (build ${{ github.run_number }})." \
             --latest
+      - name: Publier version.json (mise a jour automatique dans l'app)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXORA_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          APK=$(find "$GITHUB_WORKSPACE" -name NexoraAfrica.apk -not -path '*/node_modules/*' | head -1)
+          SIZE=0; if [ -n "$APK" ]; then SIZE=$(stat -c %s "$APK"); fi
+          printf '{"versionCode": %s, "versionName": "1.0.%s", "apkUrl": "%s", "size": %s}\n' "$NEXORA_VERSION_CODE" "$NEXORA_VERSION_CODE" "https://github.com/${{ github.repository }}/releases/latest/download/NexoraAfrica.apk" "$SIZE" > version.json
+          cat version.json
+          TAG=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)
+          gh release upload "$TAG" version.json --clobber --repo "${{ github.repository }}"

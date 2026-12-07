@@ -42,6 +42,20 @@ if os.path.isfile(styles):
         print("Splash natif : theme non trouve ou deja modifie")
 PY
 
+# 3b) Splash "classique" : supprime l'image drawable/splash.png (petit logo flou) et la remplace par un fond blanc pur.
+#     Ce bloc doit s'executer APRES prepare-assets.sh, sinon l'image est regeneree.
+RES0="$AND/app/src/main/res"
+find "$RES0" -type f \( -name "splash.png" -o -name "splash.jpg" -o -name "splash.webp" \) -print -delete || true
+mkdir -p "$RES0/drawable"
+cat > "$RES0/drawable/splash.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFF" />
+</shape>
+XML
+if find "$RES0" -type f -name "splash.png" | grep -q .; then echo "ERREUR : splash.png encore present"; exit 1; fi
+echo "Splash classique : fond blanc pur, sans image"
+
 # 4) Plus d'ecran de demarrage natif (rt49) : le site affiche lui-meme l'ecran qui tourne.
 #    MainActivity reste minimale (affichage bord a bord uniquement).
 MAIN=$(find "$AND/app/src/main/java" -name MainActivity.java 2>/dev/null | head -1)

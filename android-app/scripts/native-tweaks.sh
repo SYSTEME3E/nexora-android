@@ -21,30 +21,42 @@ if ! grep -q REQUEST_INSTALL_PACKAGES "$MAN"; then
 fi
 grep -q REQUEST_INSTALL_PACKAGES "$MAN" || { echo "ERREUR : permission non ajoutee"; exit 1; }
 
-# 3) Splash Android 12+ : fond blanc, sans icone (le splash Nexora blanc du site prend le relais)
-python3 - "$AND" <<'PY' || echo "Avertissement : splash natif non modifie (sans gravite)"
+# 3) Splash natif : fond blanc + logo Nexora plus grand (image carree android-app/assets/splash-logo.png)
+RES0="$AND/app/src/main/res"
+mkdir -p "$RES0/drawable-nodpi" "$RES0/drawable"
+if [ -f "$APPDIR/assets/splash-logo.png" ]; then
+  cp "$APPDIR/assets/splash-logo.png" "$RES0/drawable-nodpi/splash_logo.png"
+  SPLASH_ICON="@drawable/splash_logo"
+else
+  echo "Avertissement : assets/splash-logo.png absent, splash natif sans logo"
+  cat > "$RES0/drawable/splash_logo.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#00000000" />
+    <size android:width="1dp" android:height="1dp" />
+</shape>
+XML
+  SPLASH_ICON="@drawable/splash_logo"
+fi
+python3 - "$AND" "$SPLASH_ICON" <<'PY'
 import os, re, sys
 res = os.path.join(sys.argv[1], "app", "src", "main", "res")
+icon = sys.argv[2]
 styles = os.path.join(res, "values", "styles.xml")
-if os.path.isfile(styles):
-    s = open(styles, encoding="utf-8").read()
-    m = re.search(r'(<style\s+name="AppTheme\.NoActionBarLaunch"[^>]*parent="Theme\.SplashScreen"[^>]*>)(.*?)(</style>)', s, re.S)
-    if m and "windowSplashScreenBackground" not in m.group(2):
-        add = '\n        <item name="windowSplashScreenBackground">#FFFFFF</item>\n        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>\n    '
-        s = s[:m.end(2)] + add + s[m.end(2):]
-        open(styles, "w", encoding="utf-8").write(s)
-        d = os.path.join(res, "drawable")
-        os.makedirs(d, exist_ok=True)
-        open(os.path.join(d, "splash_empty.xml"), "w", encoding="utf-8").write(
-            '<?xml version="1.0" encoding="utf-8"?>\n<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n    <solid android:color="#00000000" />\n    <size android:width="1dp" android:height="1dp" />\n</shape>\n')
-        print("Splash natif : fond blanc, sans icone")
-    else:
-        print("Splash natif : theme non trouve ou deja modifie")
+s = open(styles, encoding="utf-8").read()
+m = re.search(r'(<style\s+name="AppTheme\.NoActionBarLaunch"[^>]*>)(.*?)(</style>)', s, re.S)
+if not m:
+    print("ERREUR : theme AppTheme.NoActionBarLaunch introuvable dans styles.xml"); print(s); sys.exit(1)
+body = re.sub(r'\s*<item name="windowSplashScreen[A-Za-z]*">[^<]*</item>', '', m.group(2))
+add = ('\n        <item name="windowSplashScreenBackground">#FFFFFF</item>'
+       '\n        <item name="windowSplashScreenAnimatedIcon">%s</item>\n    ') % icon
+s = s[:m.start(2)] + body.rstrip() + add + s[m.end(2):]
+open(styles, "w", encoding="utf-8").write(s)
+print("Splash natif : fond blanc + logo", icon)
 PY
 
 # 3b) Splash "classique" : supprime l'image drawable/splash.png (petit logo flou) et la remplace par un fond blanc pur.
 #     Ce bloc doit s'executer APRES prepare-assets.sh, sinon l'image est regeneree.
-RES0="$AND/app/src/main/res"
 find "$RES0" -type f \( -name "splash.png" -o -name "splash.jpg" -o -name "splash.webp" \) -print -delete || true
 mkdir -p "$RES0/drawable"
 cat > "$RES0/drawable/splash.xml" <<'XML'
